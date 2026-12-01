@@ -110,6 +110,14 @@ export class AgentWallet {
   }
 
   /**
+   * Sign a text message (EIP-191 personal_sign), as wallet sign-in asks.
+   * Signing sends nothing on-chain and costs no gas.
+   */
+  async signMessage(message: string): Promise<string> {
+    return this.account.signMessage({ message });
+  }
+
+  /**
    * Get USDC balance
    */
   async getBalance(): Promise<WalletBalance> {

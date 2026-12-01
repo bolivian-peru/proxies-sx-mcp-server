@@ -5,7 +5,8 @@
  */
 
 import { z } from 'zod';
-import { readOnly, mutating, destructive, onChain } from '../tools/annotations.js';
+import { readOnly, mutating, destructive, spending, onChain } from '../tools/annotations.js';
+import { confirmProperty } from '../tools/structured.js';
 
 const POOL_TIERS = ['mbl', 'peer'] as const;
 
@@ -252,6 +253,40 @@ export const x402ToolDefinitions = [
       'Get the Pool Gateway tiers that can be bought with x402 and their live price per GB and smallest purchase. No wallet funds needed.',
     inputSchema: noInput,
   },
+  // Account (wallet sign-in, no email)
+  {
+    name: 'wallet_login',
+    annotations: onChain(mutating('Wallet: Sign In to Account', true)),
+    description:
+      'Sign in to the Proxies.sx account of the agent wallet by signing a one-time message (no email, no gas, no payment); the first ' +
+      'sign-in opens the account. Then every account tool is listed for the rest of this session: buy GB and Private modems from the ' +
+      'balance, pool credentials, usage, tickets. The session token stays inside this server and is renewed by signing again.',
+    inputSchema: noInput,
+  },
+  {
+    name: 'wallet_account_sessions',
+    annotations: onChain(readOnly('Wallet: Account x402 Purchases')),
+    description:
+      'List the x402 purchases paid from the wallets of the signed-in account (with their session tokens for the x402_pool_* and ' +
+      'port tools) and its USDC top-ups. Signs in with the agent wallet first when needed.',
+    inputSchema: noInput,
+  },
+  {
+    name: 'wallet_account_topup',
+    annotations: onChain(spending('Wallet: Top Up Account Balance')),
+    description:
+      'Add USD to the balance of the agent wallet\'s own account (the one wallet_login signs in to) by paying USDC on Base from the ' +
+      'agent wallet (1 to 5,000 USD). That balance buys GB and Private modems with the account tools. Signs in first when needed. ' +
+      'Spends money: needs confirm: true.',
+    inputSchema: {
+      type: 'object' as const,
+      properties: {
+        amount_usd: { type: 'integer', minimum: 1, maximum: 5000, description: 'Whole USD to add (1-5000)' },
+        confirm: confirmProperty,
+      },
+      required: ['amount_usd'],
+    },
+  },
 ] as const;
 
 const poolSession = z.object({ session_token: z.string().optional() });
@@ -299,4 +334,10 @@ export const x402Schemas = {
     days: z.number().min(1).max(365).optional(),
   }),
   x402_pool_pricing: z.object({}),
+  wallet_login: z.object({}),
+  wallet_account_sessions: z.object({}),
+  wallet_account_topup: z.object({
+    amount_usd: z.number().int().min(1).max(5000),
+    confirm: z.boolean().optional(),
+  }),
 };

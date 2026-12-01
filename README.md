@@ -92,8 +92,8 @@ A tool that fails returns an MCP error result (`isError: true`) whose text ends 
 |---|---|---|
 | **Public** | No credentials | 5 tools on either transport |
 | **API key** | `PROXIES_API_KEY` locally, or a bearer key on the hosted server | 20 by default, 96 with the full toolset |
-| **x402 wallet** (optional) | `AGENT_WALLET_KEY` | 21 locally, including 5 public tools and 16 wallet tools |
-| **Both** | both variables | 36 by default, 112 with the full toolset (local only) |
+| **x402 wallet** (optional) | `AGENT_WALLET_KEY` | 24 locally, including 5 public tools and 19 wallet tools; after `wallet_login` the account tools too (see [Wallet login](#wallet-login-no-email)) |
+| **Both** | both variables | 39 by default, 115 with the full toolset (local only) |
 
 ### Toolsets
 
@@ -170,9 +170,9 @@ The container speaks MCP over stdio (`-i` is required).
 ## Tools
 
 <!-- tools:start -->
-Generated from the code of version 3.2.0 by `npm run build:manifest`. Do not edit by hand.
+Generated from the code of version 3.3.0 by `npm run build:manifest`. Do not edit by hand.
 
-With an API key, the 20 tools marked "Default" are listed without a flag. Other account tools need `--toolset=full` (or `PROXIES_TOOLSET=full`). 5 tools are listed without credentials. A local wallet adds 16 wallet tools.
+With an API key, the 20 tools marked "Default" are listed without a flag. Other account tools need `--toolset=full` (or `PROXIES_TOOLSET=full`). 5 tools are listed without credentials. A local wallet adds 19 wallet tools.
 
 **Pool Gateway**
 
@@ -360,6 +360,9 @@ With an API key, the 20 tools marked "Default" are listed without a flag. Other 
 | `x402_pool_connection` | Show the gateway host, port, username and password of an x402 pool session again. |
 | `x402_pool_usage` | Get the traffic of an x402 pool session per day, in MB. |
 | `x402_pool_pricing` | Get the Pool Gateway tiers that can be bought with x402 and their live price per GB and smallest purchase. |
+| `wallet_login` | Sign in to the Proxies.sx account of the agent wallet by signing a one-time message (no email, no gas, no payment); the first sign-in opens the account. |
+| `wallet_account_sessions` | List the x402 purchases paid from the wallets of the signed-in account (with their session tokens for the x402_pool_* and port tools) and its USDC top-ups. |
+| `wallet_account_topup` | Add USD to the balance of the agent wallet's own account (the one wallet_login signs in to) by paying USDC on Base from the agent wallet (1 to 5,000 USD). |
 <!-- tools:end -->
 
 [`tools.json`](./tools.json) carries the same list in machine-readable form (name, category, title, first sentence of the description, read-only and destructive flags, mode, parameters).
@@ -405,6 +408,34 @@ An agent with a funded USDC wallet on the Base network can buy traffic without a
 - The wallet needs USDC for the purchase and a little ETH for gas, both on Base. `x402_wallet_balance` shows both. (The API also accepts USDC on Solana from clients that pay by themselves; this server's wallet pays on Base.)
 
 The account path (API key and deposited GB) is the standard one; x402 is an alternative for agents that cannot hold an account.
+
+## Wallet login (no email)
+
+A wallet is also an account: signing a one-time message (no gas, no payment) signs in to the Proxies.sx account of that wallet, and the first sign-in opens it. x402 purchases paid from the wallet are listed in that account, and the account has a balance that buys GB and Private modems. Base wallets must be ordinary wallets (EOA), not smart-contract wallets.
+
+**In the MCP server** (wallet mode, `AGENT_WALLET_KEY`):
+
+1. Call `wallet_login`. The server signs the challenge with `AGENT_WALLET_KEY` and lists every account tool for the rest of the session (the default toolset, or all of them with `--toolset=full`); clients that support `notifications/tools/list_changed` refresh their list, the others can call the tools by the names `wallet_login` returns.
+2. `wallet_account_topup` adds USD to the wallet account's balance with USDC from the same wallet (needs `confirm: true`; nothing is paid unless the API names this wallet as a payer for the account); `proxies_topup_checkout` makes a card link for a person instead.
+3. Use the account tools: `get_account_summary`, `proxies_modem_buy`, `pool_get_my_credentials`, tickets and the rest. `wallet_account_sessions` lists the wallet's x402 purchases with their session tokens.
+
+The session token (a JWT) stays inside the server process and is renewed by signing again before it expires; no tool returns it. When `PROXIES_API_KEY` is also set, the account tools keep using that key.
+
+**From a shell or script** (Base or Solana): `wallet-login` signs in and prints one line, `export PROXIES_API_KEY=psx_...`, to stdout. Everything else goes to stderr, so the key is printed only to the terminal or script that ran the command:
+
+```bash
+# Base: the EVM private key
+eval "$(AGENT_WALLET_KEY=0x... npx -y @proxies-sx/mcp-server wallet-login)"
+
+# Solana: the 64-byte secret key, base58 or the JSON array of a solana-keygen file
+eval "$(AGENT_SOLANA_KEY="$(cat ~/.config/solana/id.json)" npx -y @proxies-sx/mcp-server wallet-login --chain solana)"
+
+npx -y @proxies-sx/mcp-server   # now runs with PROXIES_API_KEY: the account toolset
+```
+
+The key is named `wallet-login-cli` and holds the account scopes the account's role allows (`account:*`, `traffic:read`, `billing:read`, `billing:topup`, `modems:purchase`, `ports:*`, `tickets:*`; `billing:write` only for reseller accounts). Running the command again regenerates that same key, so the previous value stops working and the account's five key slots are never used up. Delete it at https://client.proxies.sx/account. A customer key cannot buy GB from the balance through `purchase_shared_traffic` (that needs `billing:write`); inside the MCP server, `wallet_login` uses the session token instead, which the API does not limit by key scopes.
+
+The API calls behind both paths, for any other client: `POST /v1/login/wallet/challenge {chain: "base"|"solana", address}` returns `{message, nonce, expiresAt}`; sign `message` exactly (Base: EIP-191 `personal_sign`; Solana: ed25519 over its UTF-8 bytes, base58 signature); `POST /v1/login/wallet/verify {chain, address, message, signature}` returns `{access_token, user}`. With that JWT: `POST /v1/api-keys`, `GET /v1/x402/account/sessions`, `GET /v1/x402/account/topup?amount=N` (402, then repeat with `Payment-Signature`).
 
 ## Earn by sharing bandwidth
 

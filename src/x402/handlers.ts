@@ -8,6 +8,8 @@
 import type { X402Client } from './client.js';
 import type { AgentWallet } from './wallet.js';
 import type { X402SessionCache } from './session-cache.js';
+import type { WalletAccount } from './wallet-account.js';
+import { requireConfirm } from '../tools/structured.js';
 import type { CachedSession, X402PoolCredit, X402PoolProxy } from './types.js';
 
 const NO_POOL_TOKEN = 'No pool session token given or cached. Buy pool access first with x402_get_pool_access, or pass session_token.';
@@ -48,7 +50,8 @@ function poolCreditLines(credit: X402PoolCredit): string[] {
 export function createX402ToolHandlers(
   client: X402Client,
   wallet: AgentWallet,
-  cache: X402SessionCache
+  cache: X402SessionCache,
+  account: WalletAccount
 ) {
   /** The cached session a tool refers to, or a thrown explanation. */
   function requireSession(sessionId?: string): CachedSession {
@@ -454,6 +457,41 @@ export function createX402ToolHandlers(
       lines.push(``, `Live stock per country: pool_get_stock.`);
 
       return lines.join('\n');
+    },
+
+    /**
+     * Sign in to the wallet's account; the server lists the account tools from now on
+     */
+    async wallet_login(): Promise<string> {
+      const signIn = await account.signIn();
+      const signedIn = `Signed in with wallet ${signIn.address}. Account id: ${signIn.userId}.`;
+      if (signIn.tools.length === 0) {
+        return [
+          signedIn,
+          'The account tools keep using PROXIES_API_KEY and its own account. wallet_account_sessions and wallet_account_topup use this wallet account.',
+        ].join('\n');
+      }
+      return [
+        signedIn,
+        `Account tools listed from now on: ${signIn.tools.join(', ')}.`,
+        'If your client did not refresh its tool list, call these tools by name. A new account starts with a balance of 0: ' +
+          'add USD with wallet_account_topup (USDC from this wallet) or proxies_topup_checkout (card link for a person).',
+      ].join('\n');
+    },
+
+    async wallet_account_sessions(): Promise<string> {
+      return JSON.stringify(await account.sessions(), null, 2);
+    },
+
+    async wallet_account_topup(args: { amount_usd: number; confirm?: boolean }): Promise<string> {
+      requireConfirm(args.confirm, `paid ($${args.amount_usd} USDC)`);
+      const result = await client.topUpAccount(await account.token(), args.amount_usd);
+      return [
+        `Credited $${result.credited.amountUSD} to the balance of the wallet account ${account.userId}.`,
+        `Balance: $${result.balanceUSD}`,
+        `Network: ${result.credited.network}`,
+        `TX Hash: ${result.credited.txHash}`,
+      ].join('\n');
     },
 
     /**

@@ -255,3 +255,12 @@ export interface X402PoolPricing {
   usernameDsl?: string;
   networks?: unknown[];
 }
+
+/**
+ * A USDC top-up credited to the signed-in account's balance
+ * (GET /v1/x402/account/topup with Payment-Signature)
+ */
+export interface X402AccountTopup {
+  credited: { amountUSD: number; paymentId: string; txHash: string; network: string; from: string };
+  balanceUSD: number;
+}

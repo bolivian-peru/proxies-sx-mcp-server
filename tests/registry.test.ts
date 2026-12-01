@@ -80,6 +80,7 @@ describe('tool registry', () => {
       'reserved_ip_release',
       'reserved_ip_rotate',
       'rotate_port',
+      'wallet_account_topup',
       'x402_pool_regenerate',
       'x402_rotate_ip',
     ]);
@@ -90,7 +91,7 @@ describe('tool registry', () => {
     expect(spending('proxies_modem_buy')).toMatchObject({ destructiveHint: true, idempotentHint: true, readOnlyHint: false });
     expect(spending('proxies_modem_renew')).toMatchObject({ destructiveHint: true, idempotentHint: true });
     expect(spending('proxies_topup_checkout')).toMatchObject({ destructiveHint: true, idempotentHint: false });
-    for (const name of ['proxies_modem_buy', 'proxies_modem_renew', 'proxies_topup_checkout']) {
+    for (const name of ['proxies_modem_buy', 'proxies_modem_renew', 'proxies_topup_checkout', 'wallet_account_topup']) {
       const tool = everyDefinition.find(t => t.name === name)!;
       expect(tool.description, name).toMatch(/confirm: true/);
       expect(Object.keys(tool.inputSchema.properties), name).toContain('confirm');

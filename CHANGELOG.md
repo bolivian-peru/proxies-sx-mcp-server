@@ -1,5 +1,21 @@
 # Changelog
 
+## 3.3.0 (2026-12-01)
+
+Wallet login: a wallet is an account, no email needed.
+
+### Added
+- **`wallet_login`** (wallet mode): signs the API's one-time challenge with `AGENT_WALLET_KEY` (EIP-191, no gas), opens or signs in to the wallet's account, and lists the account tools for the rest of the session (`notifications/tools/list_changed` is sent; the server declares `tools.listChanged`). The JWT stays in the process, is masked in error text and is renewed by signing again before it expires. With `PROXIES_API_KEY` also set, the account tools keep using the key.
+- **`wallet_account_topup`**: adds USD to the signed-in account balance with USDC on Base from the agent wallet (`GET /v1/x402/account/topup`, 402 then `Payment-Signature`). Needs `confirm: true`; nothing is paid unless the 402 quote names the agent wallet (chain and address) among the account's payers. The result names the credited account.
+- **`wallet_account_sessions`**: the x402 purchases paid from the account's wallets, with their session tokens, and its USDC top-ups.
+- **`wallet-login` command**: `npx -y @proxies-sx/mcp-server wallet-login [--chain base|solana]` signs in with `AGENT_WALLET_KEY` (Base) or `AGENT_SOLANA_KEY` (Solana: base58 secret key or a solana-keygen JSON array) and prints only `export PROXIES_API_KEY=psx_...` on stdout. The key `wallet-login-cli` is created with the account scopes the role allows, and regenerated on the next run instead of taking another key slot.
+- Wallet-mode `instructions` at initialize point to `wallet_login`.
+- Tests: Base and Solana signatures checked the way the API verifies them, key creation and regeneration, the CLI's stdout, the tool list before and after `wallet_login` over a real MCP connection with the JWT never in a result, the top-up's linked-wallet check and confirm refusal.
+
+### Notes
+- A key made by `wallet-login` for a customer account has no `billing:write` (the API reserves it for resellers), so `purchase_shared_traffic` refuses with it; inside the MCP server `wallet_login` uses the session token, which the API does not limit by key scopes.
+- New dependency: `@scure/base` (base58 for Solana addresses and signatures; already in the tree through viem).
+
 ## 3.2.0 (2026-10-30)
 
 Hosted server at `https://api.proxies.sx/mcp`.
