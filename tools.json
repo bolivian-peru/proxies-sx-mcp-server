@@ -2335,5 +2335,50 @@
     "default": true,
     "structured": false,
     "params": []
+  },
+  {
+    "name": "wallet_login",
+    "category": "x402 wallet (optional, no account)",
+    "title": "Wallet: Sign In to Account",
+    "description": "Sign in to the Proxies.sx account of the agent wallet by signing a one-time message (no email, no gas, no payment); the first sign-in opens the account.",
+    "readOnly": false,
+    "destructive": false,
+    "mode": "x402",
+    "default": true,
+    "structured": false,
+    "params": []
+  },
+  {
+    "name": "wallet_account_sessions",
+    "category": "x402 wallet (optional, no account)",
+    "title": "Wallet: Account x402 Purchases",
+    "description": "List the x402 purchases paid from the wallets of the signed-in account (with their session tokens for the x402_pool_* and port tools) and its USDC top-ups.",
+    "readOnly": true,
+    "destructive": false,
+    "mode": "x402",
+    "default": true,
+    "structured": false,
+    "params": []
+  },
+  {
+    "name": "wallet_account_topup",
+    "category": "x402 wallet (optional, no account)",
+    "title": "Wallet: Top Up Account Balance",
+    "description": "Add USD to the balance of the agent wallet's own account (the one wallet_login signs in to) by paying USDC on Base from the agent wallet (1 to 5,000 USD).",
+    "readOnly": false,
+    "destructive": true,
+    "mode": "x402",
+    "default": true,
+    "structured": false,
+    "params": [
+      {
+        "name": "amount_usd",
+        "required": true
+      },
+      {
+        "name": "confirm",
+        "required": false
+      }
+    ]
   }
 ]

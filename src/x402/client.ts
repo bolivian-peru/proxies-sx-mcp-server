@@ -15,6 +15,7 @@ import type {
   X402PoolResponse,
   X402PoolCredit,
   X402PoolPricing,
+  X402AccountTopup,
   TransferResult,
 } from './types.js';
 
@@ -30,6 +31,11 @@ function readPaymentRequirement(body: unknown): X402PaymentRequirement & { amoun
     throw new Error('The 402 response carried no payment options');
   }
   return requirement as X402PaymentRequirement;
+}
+
+/** The account top-up 402 names the wallets linked to the account: only they may pay */
+interface AccountTopupQuote {
+  payFrom?: Array<{ chain: string; address: string }>;
 }
 
 /**
@@ -401,6 +407,39 @@ export class X402Client {
       throw new Error(`Pool regenerate failed (${response.status}): ${error.message || 'Unknown error'}`);
     }
     return response.json() as Promise<X402PoolResponse>;
+  }
+
+  // ============ Account balance (wallet sign-in) ============
+
+  /**
+   * Top up the balance of the account this wallet signed in to: the 402
+   * quote, a USDC payment from this wallet, then the claim. The paying wallet
+   * must be linked to the account, so the quote's payFrom list is checked
+   * before any USDC moves.
+   * Route: GET /v1/x402/account/topup?amount=N (Authorization: Bearer <JWT>)
+   */
+  async topUpAccount(jwt: string, amountUSD: number): Promise<X402AccountTopup> {
+    const url = new URL(`${this.v1Base()}/x402/account/topup`);
+    url.searchParams.set('amount', String(amountUSD));
+    url.searchParams.set('network', this.wallet.getNetwork());
+    const auth = { Authorization: `Bearer ${jwt}` };
+
+    const quote = await fetch(url.toString(), { headers: auth });
+    if (quote.status !== 402) {
+      const error = await quote.json().catch(() => ({})) as { message?: string };
+      throw new Error(`Expected 402 Payment Required, got ${quote.status}: ${error.message || 'Unknown error'}`);
+    }
+    const body = await quote.json() as { topup?: AccountTopupQuote; paymentRequirement?: { topup?: AccountTopupQuote } };
+    const requirement = readPaymentRequirement(body);
+    const payFrom = (body.topup ?? body.paymentRequirement?.topup)?.payFrom ?? [];
+    const network = this.wallet.getNetwork();
+    if (!payFrom.some((w) => w.chain === network && w.address.toLowerCase() === this.wallet.address.toLowerCase())) {
+      const listed = payFrom.map((w) => `${w.chain} ${w.address}`).join(', ') || 'none listed';
+      throw new Error(`The ${network} wallet ${this.wallet.address} is not named as a payer for this account, so nothing was paid. Wallets that may pay: ${listed}.`);
+    }
+
+    const transfer = await this.pay(this.findPaymentOption(requirement));
+    return this.claimPayment<X402AccountTopup>('Account top-up', url.toString(), transfer.transactionHash, { headers: auth });
   }
 
   // ============ Public catalogue ============

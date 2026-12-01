@@ -31,6 +31,7 @@ import {
   createX402ToolHandlers,
   x402ToolDefinitions,
   x402Schemas,
+  WalletAccount,
 } from './x402/index.js';
 
 // Compiled to CommonJS: dist/server.js sits one level below package.json.
@@ -84,6 +85,11 @@ const PUBLIC_INSTRUCTIONS =
   '(stock per country, proxy URL format, error help, service status). To buy and use proxies, the user creates an account and an API key at ' +
   'https://client.proxies.sx/account, then reconnects with the header "Authorization: Bearer <key>" (hosted, https://api.proxies.sx/mcp) ' +
   'or PROXIES_API_KEY (local npx). Prices: https://api.proxies.sx/v1/pricing';
+const WALLET_INSTRUCTIONS =
+  'Proxies.sx: residential and mobile proxies, metered per GB. Connected with an agent wallet: the x402_* tools buy proxies with USDC ' +
+  'without an account. Call wallet_login to sign in to the wallet\'s own account (no email, no gas); every account tool is then listed ' +
+  '(balance, GB, Private modems, pool credentials, tickets). wallet_account_topup adds USD to that balance with USDC. ' +
+  'Prices: https://api.proxies.sx/v1/pricing';
 
 /**
  * Default API base URL
@@ -158,14 +164,26 @@ export async function createMcpServer(config: McpServerConfig) {
     }
   }
 
-  // Without an account only the tools that call public routes are registered;
-  // with one, the default toolset unless the full one was asked for
-  const api = createProxiesApi({ baseUrl, token: auth?.token, authType: auth?.type, forwardedFor: config.forwardedFor });
-  const apiTools: RegisteredTool[] = allToolDefinitions.filter(tool => listedNames(!!auth, config.toolset).includes(tool.name));
+  // The exact credentials of this process (and the wallet session's JWT once
+  // signed in), masked in every tool error
+  const secrets = [config.apiKey, config.password, config.walletPrivateKey?.replace(/^0x/, '')]
+    .filter((secret): secret is string => !!secret);
 
-  let toolHandlers: ToolHandlers = createAllToolHandlers(api, baseUrl);
-  let combinedToolDefinitions: RegisteredTool[] = apiTools;
-  let combinedSchemas: Record<string, ArgumentSchema> = { ...allSchemas };
+  // Without an account only the tools that call public routes are registered;
+  // with one, the default toolset unless the full one was asked for.
+  // wallet_login calls this again with the wallet account's JWT.
+  let api = createProxiesApi({ baseUrl, forwardedFor: config.forwardedFor });
+  let apiTools: RegisteredTool[] = [];
+  let toolHandlers: ToolHandlers = {};
+  function useAccount(account?: { token: string; type: 'apiKey' | 'jwt' }): void {
+    api = createProxiesApi({ baseUrl, token: account?.token, authType: account?.type, forwardedFor: config.forwardedFor });
+    apiTools = allToolDefinitions.filter(tool => listedNames(!!account, config.toolset).includes(tool.name));
+    toolHandlers = { ...toolHandlers, ...createAllToolHandlers(api, baseUrl) };
+  }
+  useAccount(auth);
+
+  let walletTools: RegisteredTool[] = [];
+  let walletAccount: WalletAccount | undefined;
 
   // Initialize x402 mode if wallet is available
   if (config.walletPrivateKey) {
@@ -173,19 +191,25 @@ export async function createMcpServer(config: McpServerConfig) {
     const cache = createSessionCache(wallet.address);
     const client = createX402Client(wallet, baseUrl);
 
-    toolHandlers = { ...toolHandlers, ...(createX402ToolHandlers(client, wallet, cache) as unknown as ToolHandlers) };
-    combinedToolDefinitions = [...combinedToolDefinitions, ...x402ToolDefinitions];
-    combinedSchemas = { ...combinedSchemas, ...x402Schemas };
+    // A key from the environment keeps its account tools; otherwise the wallet's account supplies them
+    const accountFromEnv = !!auth;
+    walletAccount = new WalletAccount(baseUrl, wallet, (jwt) => {
+      secrets.push(jwt);
+      if (accountFromEnv) return [];
+      useAccount({ token: jwt, type: 'jwt' });
+      void server.sendToolListChanged().catch(() => undefined);
+      return apiTools.map(tool => tool.name);
+    });
+
+    toolHandlers = { ...toolHandlers, ...(createX402ToolHandlers(client, wallet, cache, walletAccount) as unknown as ToolHandlers) };
+    walletTools = [...x402ToolDefinitions];
 
     // Log x402 mode info
     console.error(`x402 mode enabled. Wallet: ${wallet.address}`);
   }
 
-  const registeredNames = new Set(combinedToolDefinitions.map(tool => tool.name));
-
-  // The exact credentials this process was started with, masked in every tool error
-  const startupSecrets = [config.apiKey, config.password, config.walletPrivateKey?.replace(/^0x/, '')]
-    .filter((secret): secret is string => !!secret);
+  const combinedSchemas: Record<string, ArgumentSchema> = { ...allSchemas, ...x402Schemas };
+  const listed = (): RegisteredTool[] => [...apiTools, ...walletTools];
 
   // Create MCP server
   const server = new Server(
@@ -195,16 +219,16 @@ export async function createMcpServer(config: McpServerConfig) {
     },
     {
       capabilities: {
-        tools: {},
+        tools: { listChanged: true },
       },
-      instructions: auth ? ACCOUNT_INSTRUCTIONS : PUBLIC_INSTRUCTIONS,
+      instructions: auth ? ACCOUNT_INSTRUCTIONS : walletAccount ? WALLET_INSTRUCTIONS : PUBLIC_INSTRUCTIONS,
     }
   );
 
   // Register tools/list handler
   server.setRequestHandler(ListToolsRequestSchema, async () => {
     return {
-      tools: combinedToolDefinitions.map(tool => ({
+      tools: listed().map(tool => ({
         name: tool.name,
         description: tool.description,
         inputSchema: tool.inputSchema,
@@ -218,8 +242,13 @@ export async function createMcpServer(config: McpServerConfig) {
   server.setRequestHandler(CallToolRequestSchema, async (request) => {
     const { name, arguments: args } = request.params;
 
+    // A wallet session's JWT is renewed by signing again before it runs out
+    if (walletAccount?.signedIn) {
+      await walletAccount.token().catch(() => undefined);
+    }
+
     // Only tools listed in this mode can be called
-    const handler = registeredNames.has(name) ? toolHandlers[name] : undefined;
+    const handler = listed().some(tool => tool.name === name) ? toolHandlers[name] : undefined;
     const schema = combinedSchemas[name];
     if (!handler || !schema) {
       throw new McpError(
@@ -250,7 +279,7 @@ export async function createMcpServer(config: McpServerConfig) {
     } catch (error) {
       // The single tool-error path: say what to do, never leak a credential
       const rawMessage = error instanceof Error ? error.message : 'Unknown error';
-      const errorMessage = startupSecrets.reduce((text, secret) => text.split(secret).join('[redacted]'), rawMessage);
+      const errorMessage = secrets.reduce((text, secret) => text.split(secret).join('[redacted]'), rawMessage);
 
       return {
         content: [
@@ -264,7 +293,13 @@ export async function createMcpServer(config: McpServerConfig) {
     }
   });
 
-  return { server, api, toolHandlers, toolDefinitions: combinedToolDefinitions };
+  // Getters: wallet_login replaces the account client, tools and handlers
+  return {
+    server,
+    get api() { return api; },
+    get toolHandlers() { return toolHandlers; },
+    get toolDefinitions() { return listed(); },
+  };
 }
 
 /**

@@ -2,8 +2,8 @@
   "manifest_version": "0.3",
   "name": "proxies-sx-mcp-server",
   "display_name": "Proxies.sx",
-  "version": "3.2.0",
-  "description": "Residential and mobile proxies with 5 public tools. An API key lists 20 tools by default or 96 in full mode. A local wallet adds 16 tools.",
+  "version": "3.3.0",
+  "description": "Residential and mobile proxies with 5 public tools. An API key lists 20 tools by default or 96 in full mode. A local wallet adds 19 tools.",
   "long_description": "Use Proxies.sx metered residential and mobile proxy bandwidth and Private modems from Claude. The Pool Gateway (gw.proxies.sx, HTTP 7000 / SOCKS5 7001) is one endpoint with routing in the username: the peer pool covers most countries, the mbl pool is carrier modems in US, GB, FR, NL, PL and GE (Georgia). Account traffic is metered by the exit country. See the country tiers and volume discounts at https://api.proxies.sx/v1/pricing. A Private modem is one dedicated 4G/5G modem rented by the day, week or month with unlimited traffic, paid from the balance (proxies_modem_* tools). Set PROXIES_API_KEY (create a key at https://client.proxies.sx/account) for the standard account path. AGENT_WALLET_KEY is the optional x402 path: pay per GB in USDC without an account.",
   "author": {
     "name": "Proxies.sx",
@@ -479,6 +479,18 @@
     {
       "name": "x402_pool_pricing",
       "description": "Get the Pool Gateway tiers that can be bought with x402 and their live price per GB and smallest purchase."
+    },
+    {
+      "name": "wallet_login",
+      "description": "Sign in to the Proxies.sx account of the agent wallet by signing a one-time message (no email, no gas, no payment); the first sign-in opens the account."
+    },
+    {
+      "name": "wallet_account_sessions",
+      "description": "List the x402 purchases paid from the wallets of the signed-in account (with their session tokens for the x402_pool_* and port tools) and its USDC top-ups."
+    },
+    {
+      "name": "wallet_account_topup",
+      "description": "Add USD to the balance of the agent wallet's own account (the one wallet_login signs in to) by paying USDC on Base from the agent wallet (1 to 5,000 USD)."
     }
   ],
   "tools_generated": false,

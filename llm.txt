@@ -30,8 +30,8 @@ Create the API key at https://client.proxies.sx/account and add GB at https://cl
 
 - **Public:** Both local stdio and hosted Streamable HTTP at https://api.proxies.sx/mcp list five tools without credentials. For hosted account access send an Authorization bearer key and append `?toolset=full` for all 96 account tools.
 - **API key (standard):** `PROXIES_API_KEY`. An account with GB on it. Customer key scopes: ports:read, ports:write, ports:rotate, billing:read, account:read, account:write, traffic:read, tickets:read, tickets:write; opt-in ticks modems:purchase (proxies_modem_buy, proxies_modem_renew) and billing:topup (proxies_topup_checkout, proxies_topup_status). `billing:write` (buying GB through the API) exists only for reseller and admin keys.
-- **x402 wallet (optional):** `AGENT_WALLET_KEY`, the 0x private key of a USDC wallet on Base. Local stdio lists 5 public tools and 16 wallet tools. An agent can pay per GB on-chain.
-- **Both:** Set both variables locally for 36 default tools or 112 with the full toolset.
+- **x402 wallet (optional):** `AGENT_WALLET_KEY`, the 0x private key of a USDC wallet on Base. Local stdio lists 5 public tools and 19 wallet tools. An agent can pay per GB on-chain, and `wallet_login` signs in to the wallet's own account (no email) and lists the account tools.
+- **Both:** Set both variables locally for 39 default tools or 115 with the full toolset.
 
 `PROXIES_API_URL` is optional. Default `https://api.proxies.sx`; a trailing `/v1` is accepted.
 
@@ -84,9 +84,9 @@ Gateway error codes (pass the text to `pool_explain_error`): E_AUTH_REQUIRED, E_
 ## Tools
 
 <!-- tools:start -->
-Generated from the code of version 3.2.0 by `npm run build:manifest`. Do not edit by hand.
+Generated from the code of version 3.3.0 by `npm run build:manifest`. Do not edit by hand.
 
-With an API key, the 20 tools marked "Default" are listed without a flag. Other account tools need `--toolset=full` (or `PROXIES_TOOLSET=full`). 5 tools are listed without credentials. A local wallet adds 16 wallet tools.
+With an API key, the 20 tools marked "Default" are listed without a flag. Other account tools need `--toolset=full` (or `PROXIES_TOOLSET=full`). 5 tools are listed without credentials. A local wallet adds 19 wallet tools.
 
 **Pool Gateway**
 
@@ -274,6 +274,9 @@ With an API key, the 20 tools marked "Default" are listed without a flag. Other 
 | `x402_pool_connection` | Show the gateway host, port, username and password of an x402 pool session again. |
 | `x402_pool_usage` | Get the traffic of an x402 pool session per day, in MB. |
 | `x402_pool_pricing` | Get the Pool Gateway tiers that can be bought with x402 and their live price per GB and smallest purchase. |
+| `wallet_login` | Sign in to the Proxies.sx account of the agent wallet by signing a one-time message (no email, no gas, no payment); the first sign-in opens the account. |
+| `wallet_account_sessions` | List the x402 purchases paid from the wallets of the signed-in account (with their session tokens for the x402_pool_* and port tools) and its USDC top-ups. |
+| `wallet_account_topup` | Add USD to the balance of the agent wallet's own account (the one wallet_login signs in to) by paying USDC on Base from the agent wallet (1 to 5,000 USD). |
 <!-- tools:end -->
 
 ## Tool errors
