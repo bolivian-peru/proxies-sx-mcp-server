@@ -277,7 +277,8 @@ export const x402ToolDefinitions = [
     description:
       'Add USD to the balance of the agent wallet\'s own account (the one wallet_login signs in to) by paying USDC on Base from the ' +
       'agent wallet (1 to 5,000 USD). That balance buys GB and Private modems with the account tools. Signs in first when needed. ' +
-      'Spends money: needs confirm: true.',
+      'Spends money: needs confirm: true. The top-up quote reserves this wallet\'s payments for the account top-up for 30 minutes: ' +
+      'an x402_* purchase paid from the same wallet in that window is refused (409), so buy x402 products first or wait.',
     inputSchema: {
       type: 'object' as const,
       properties: {

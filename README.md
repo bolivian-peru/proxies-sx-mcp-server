@@ -416,7 +416,7 @@ A wallet is also an account: signing a one-time message (no gas, no payment) sig
 **In the MCP server** (wallet mode, `AGENT_WALLET_KEY`):
 
 1. Call `wallet_login`. The server signs the challenge with `AGENT_WALLET_KEY` and lists every account tool for the rest of the session (the default toolset, or all of them with `--toolset=full`); clients that support `notifications/tools/list_changed` refresh their list, the others can call the tools by the names `wallet_login` returns.
-2. `wallet_account_topup` adds USD to the wallet account's balance with USDC from the same wallet (needs `confirm: true`; nothing is paid unless the API names this wallet as a payer for the account); `proxies_topup_checkout` makes a card link for a person instead.
+2. `wallet_account_topup` adds USD to the wallet account's balance with USDC from the same wallet (needs `confirm: true`; nothing is paid unless the API names this wallet as a payer for the account). The quote reserves this wallet's payments for the account top-up for 30 minutes, so an `x402_*` purchase paid from the same wallet in that window answers 409: buy x402 products first, or wait. `proxies_topup_checkout` makes a card link for a person instead.
 3. Use the account tools: `get_account_summary`, `proxies_modem_buy`, `pool_get_my_credentials`, tickets and the rest. `wallet_account_sessions` lists the wallet's x402 purchases with their session tokens.
 
 The session token (a JWT) stays inside the server process and is renewed by signing again before it expires; no tool returns it. When `PROXIES_API_KEY` is also set, the account tools keep using that key.
