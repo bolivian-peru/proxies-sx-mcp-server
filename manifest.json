@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "proxies-sx-mcp-server",
   "display_name": "Proxies.sx",
-  "version": "3.2.0",
+  "version": "3.2.1",
   "description": "Residential and mobile proxies with 5 public tools. An API key lists 20 tools by default or 96 in full mode. A local wallet adds 16 tools.",
   "long_description": "Use Proxies.sx metered residential and mobile proxy bandwidth and Private modems from Claude. The Pool Gateway (gw.proxies.sx, HTTP 7000 / SOCKS5 7001) is one endpoint with routing in the username: the peer pool covers most countries, the mbl pool is carrier modems in US, GB, FR, NL, PL and GE (Georgia). Account traffic is metered by the exit country. See the country tiers and volume discounts at https://api.proxies.sx/v1/pricing. A Private modem is one dedicated 4G/5G modem rented by the day, week or month with unlimited traffic, paid from the balance (proxies_modem_* tools). Set PROXIES_API_KEY (create a key at https://client.proxies.sx/account) for the standard account path. AGENT_WALLET_KEY is the optional x402 path: pay per GB in USDC without an account.",
   "author": {

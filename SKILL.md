@@ -60,11 +60,11 @@ For wallet mode put `AGENT_WALLET_KEY` in `env` instead of, or next to, `PROXIES
 Username grammar: `psx_<account>-<pool>-<country>[-token-value ...]`. Let `pool_build_proxy_url` write it; it refuses or warns about the mistakes below.
 
 - `peer` is the main pool: residential and mobile devices in most countries. `mbl` is carrier modems in exactly US, GB, FR, NL, PL and GE. **GE is Georgia, not Germany: `mbl-de` never works, use `peer-de`.**
-- IP class: `-iptype-mobile`, `-iptype-residential`, `-iptype-isp`. The ISP (static) class is served only when named.
+- IP class: `-iptype-mobile`, `-iptype-residential`, `-iptype-datacenter` (`isp` is an alias). The datacenter (static) class is served only when named.
 - Rotation: `sticky` and `hard` both hold one device; `auto5`/`auto10`/`auto20`/`auto60` move to another device on that interval; `ondemand` picks again per connection.
-- `sticky`, `hard` and `auto*` persist across connections only with `-sid-<id>`. `-session-` is ignored by the gateway without an error.
+- `sticky`, `hard` and `auto*` persist across connections only with `-sid-<id>`. `-session-` is accepted as an alias of `-sid-` and reported in the `X-Psx-Corrections` header.
 - Sticky holds the device, not the IP: a mobile carrier can change the exit IP. For an address that stays, use a residential peer or a Reserved IP.
-- Limits per account: 500 concurrent connections, 250 sessions.
+- Limits per account: 2,000 concurrent connections, 5,000 sessions by default. One sticky `-sid-` on a modem carries at most 32 parallel connections.
 - Account balance is bought in GB. The serving exit country determines how much balance a GB of Pool Gateway traffic consumes. Read the current tiers and volume discounts in the [pricing API](https://api.proxies.sx/v1/pricing). Capped keys and wallet purchases meter one GB per GB of traffic.
 - The gateway password is the proxy password from `pool_get_my_credentials` (or a `pak_` key), not the account login password.
 
@@ -127,7 +127,7 @@ Never set `confirm: true` before the user agreed to the exact USD amount. Retry 
 ## Tool catalog
 
 <!-- tools:start -->
-Generated from the code of version 3.2.0 by `npm run build:manifest`. Do not edit by hand.
+Generated from the code of version 3.2.1 by `npm run build:manifest`. Do not edit by hand.
 
 With an API key, the 20 tools marked "Default" are listed without a flag. Other account tools need `--toolset=full` (or `PROXIES_TOOLSET=full`). 5 tools are listed without credentials. A local wallet adds 16 wallet tools.
 

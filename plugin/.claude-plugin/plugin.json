@@ -1,7 +1,7 @@
 {
   "name": "proxies-sx",
   "displayName": "Proxies.sx",
-  "version": "3.2.0",
+  "version": "3.2.1",
   "description": "Residential and mobile proxies for AI agents: Pool Gateway proxy URLs, live stock per country, IP rotation, Private modems, usage, billing and support, through the hosted Proxies.sx MCP server.",
   "author": {
     "name": "Proxies.sx",
