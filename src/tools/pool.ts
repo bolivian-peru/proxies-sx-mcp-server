@@ -83,7 +83,7 @@ export function buildPoolUsername(proxyUsername: string, opts: PoolUrlOptions = 
     // 'datacenter' is the internal name of the ISP (static) class.
     const ipType = opts.ipType === 'datacenter' ? 'isp' : opts.ipType;
     tokens.push('iptype', ipType);
-    if (pool === 'mbl' && ipType !== 'mobile') warnings.push(`The mbl pool is mobile only: iptype ${ipType} will find no stock there. Use pool "peer" or "any".`);
+    if (pool === 'mbl' && ipType !== 'mobile') warnings.push(`The mbl pool is mobile only: iptype ${ipType} is not served there. Use pool "peer" or "any".`);
   }
   if (opts.isp) tokens.push('isp', tokenValue('isp', opts.isp));
   if (opts.asn) tokens.push('asn', String(opts.asn));
@@ -144,7 +144,7 @@ function peerClasses(c?: PeerClasses) {
   return { mobile: c.mobile, residential: c.residential, isp: c.datacenter, unclassified: c.unclassified };
 }
 
-const STOCK_NOTE = 'Counts are endpoints listed for sale right now and change by the minute. The peer figure does not include the isp (static) class, which is counted separately and served only when requested with ipType "isp". No exit IP is ever returned.';
+const STOCK_NOTE = 'Counts are endpoints listed for sale right now and change by the minute. The peer figure does not include the datacenter (static) class, shown as isp and served only when requested with ipType "datacenter" (or its alias "isp"). No exit IP is ever returned.';
 
 const sessionScope = {
   pakId: { type: 'string', description: 'Reseller only: the pak_ key value of one customer, to see only that key\'s sessions' },
@@ -263,7 +263,7 @@ export const poolToolDefinitions = [
   {
     name: 'pool_close_all_sessions',
     annotations: destructive('Pool: Close All Sessions'),
-    description: 'Close every saved Pool Gateway session of the account. Use it to get under the limit of 250 sessions (gateway error E_SESSION_LIMIT). Scope ports:write.',
+    description: 'Close every saved Pool Gateway session of the account. Use it to get under the session limit (5,000 by default; gateway error E_SESSION_LIMIT). Scope ports:write.',
     inputSchema: { type: 'object' as const, properties: sessionScope, required: [] as string[] },
   },
 ] as const;

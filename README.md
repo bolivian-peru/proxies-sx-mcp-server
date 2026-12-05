@@ -57,17 +57,17 @@ A customer key can hold: `ports:read`, `ports:write`, `ports:rotate`, `billing:r
 The username grammar is `psx_<account>-<pool>-<country>[-token-value ...]`. `pool_build_proxy_url` writes it for you; these are the rules behind it.
 
 - **Two pools.** `peer` is the main network: residential and mobile devices in most countries. `mbl` is carrier modems in exactly six countries: US, GB, FR, NL, PL and GE. GE is Georgia, not Germany, so `mbl-de` never works: use `peer-de`. `any` and `best` let the gateway choose. `pool_get_stock` shows what is online now.
-- **IP class.** `-iptype-mobile`, `-iptype-residential` or `-iptype-isp`. The ISP (static) class is addresses on ISP-registered networks hosted on servers; it is served only when you name it.
+- **IP class.** `-iptype-mobile`, `-iptype-residential` or `-iptype-datacenter` (`isp`, `dc` and `hosting` are accepted as aliases of `datacenter`). The datacenter (static, server-hosted) class is served only when you name it.
 - **Rotation.** `sticky` and `hard` both hold one device. `auto5`, `auto10`, `auto20` and `auto60` move to another device on that interval (`auto10` is the default). `ondemand` picks again on each new connection.
-- **Sessions need `-sid-`.** `sticky`, `hard` and `auto*` only persist across connections when the username carries `-sid-<id>` (lowercase letters, digits and `_`). `-session-` is not a token: the gateway ignores it without an error.
+- **Sessions need `-sid-`.** `sticky`, `hard` and `auto*` only persist across connections when the username carries `-sid-<id>` (lowercase letters, digits and `_`). `-session-<id>` is accepted as an alias of `-sid-<id>` (the gateway rewrites it and reports the correction in the `X-Psx-Corrections` response header); write `-sid-` in new code.
 - **Sticky holds the device, not the IP.** A mobile carrier can change the exit IP of a held modem. For an address that stays, use a residential peer or a Reserved IP.
-- **Limits per account:** 500 concurrent connections and 250 sessions.
+- **Limits per account:** 2,000 concurrent connections and 5,000 sessions by default; we can raise both for an account. One credential may hold 32 of its own connections on one modem through a held session or pin; past that, 429 `E_RATE_LIMITED_CONN` asks for more `-sid-` values.
 - **Price:** Account balance is bought in GB. The serving exit country determines how much balance a GB of Pool Gateway traffic consumes. Read the current tiers and volume discounts in the [pricing API](https://api.proxies.sx/v1/pricing). Capped keys and wallet purchases meter one GB per GB of traffic.
 - **Proxy password.** The gateway password is the account's proxy password (`pool_get_my_credentials`), or a `pak_` key. It is not the account login password.
 
 ### Gateway errors
 
-The gateway answers a failed request with `CODE: message (req: id)`. `pool_explain_error` turns any of them into what to do next.
+The gateway answers a failed request with `CODE: message (req: id)` and the code in the `X-Proxies-Error-Code` header. `pool_explain_error` turns any of them into what to do next.
 
 | Code | Status | Meaning |
 |---|---|---|
@@ -76,12 +76,19 @@ The gateway answers a failed request with `CODE: message (req: id)`. `pool_expla
 | `E_BALANCE_EXHAUSTED` | 407 | credentials are right, the account has no traffic left |
 | `E_CAP_EXCEEDED` | 407 | a `pak_` key reached its GB cap |
 | `E_RATE_LIMITED_AUTH` | 429 | too many failed logins |
-| `E_RATE_LIMITED_CONN` | 429 | over the connection limit |
+| `E_USERNAME_PARSE` | 400 | username missing or over 256 characters, or a `-parse-strict` username that needed a correction |
+| `E_RATE_LIMITED_CONN` | 429 | over the connection limit, or more than 32 parallel connections through one sticky session on one modem |
 | `E_SESSION_LIMIT` | 429 | over the session limit |
 | `E_NO_STOCK_COUNTRY` | 502 | nothing online for that pool, country and filters |
+| `E_SESSION_EXIT_GONE` | 502 | the exit of a `strict` or `samenode` session is gone; a new `-sid-` gets another exit |
+| `E_LEASE_ENDED` | 502 | the Reserved IP lease of this route has ended |
 | `E_STOCK_DEGRADED` | 502 | the device went away during the request |
+| `E_UPSTREAM_REFUSED` | 503, 504 | the device refused or did not answer the `CONNECT` in time |
 | `E_SSRF_BLOCKED` | 403 | target is a private or metadata address |
-| `E_WRONG_PORT` | 400 | HTTP sent to the SOCKS5 port, or the reverse |
+| `E_PORT_BLOCKED` | 403 | destination port is blocked (mail ports such as 25, 465, 587) |
+| `E_COUNTRY_NOT_ALLOWED` | 403 | the `pak_` key is limited to other countries |
+| `E_WRONG_PORT` | 400 | a protocol neither listener recognises (for example SOCKS4 on :7000); HTTP on :7001 and SOCKS5 on :7000 are both served |
+| `E_GATEWAY_CAPACITY` | 503 | the gateway is at capacity; retry after `Retry-After` |
 | `E_INTERNAL` | 503 | unexpected gateway error |
 
 A tool that fails returns an MCP error result (`isError: true`) whose text ends with a `What to do:` line for the common cases: a missing or revoked API key, a missing scope, a rate limit, a server error. Keys and passwords are masked in error text.
@@ -170,7 +177,7 @@ The container speaks MCP over stdio (`-i` is required).
 ## Tools
 
 <!-- tools:start -->
-Generated from the code of version 3.2.0 by `npm run build:manifest`. Do not edit by hand.
+Generated from the code of version 3.2.1 by `npm run build:manifest`. Do not edit by hand.
 
 With an API key, the 20 tools marked "Default" are listed without a flag. Other account tools need `--toolset=full` (or `PROXIES_TOOLSET=full`). 5 tools are listed without credentials. A local wallet adds 16 wallet tools.
 
@@ -390,7 +397,7 @@ A dedicated port binds one port to one carrier modem. Modems exist only in US, G
 
 ## Private Pools and Reserved IPs
 
-A Private Pool is a separate gateway credential limited to the countries you choose and paid from the account's GB balance (`private_pool_build`). A Reserved IP holds one device for that pool alone (`reserved_ip_reserve`) until you release it or the idle window ends. The server keeps part of each country's stock unreserved and limits how long a peer device can be held; when it refuses a reservation, its message says why. The ISP (static) class cannot be reserved.
+A Private Pool is a separate gateway credential limited to the countries you choose and paid from the account's GB balance (`private_pool_build`). A Reserved IP holds one device for that pool alone (`reserved_ip_reserve`) until you release it or the idle window ends. The server keeps part of each country's stock unreserved and limits how long a peer device can be held; when it refuses a reservation, its message says why. The datacenter (static) class cannot be reserved.
 
 The connection strings of a pool or a Reserved IP come back with `pak_********` as the password: put the key from `private_pool_reveal` in its place.
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.2.1 (2026-12-05)
+
+Documentation and error explanations match the live gateway.
+
+### Changed
+- Gateway facts in README, SKILL.md, llm.txt and tool text: limits are 2,000 concurrent connections and 5,000 sessions per account by default; one sticky `-sid-` on a modem carries at most 32 parallel connections; `-session-` is an alias of `-sid-` and corrections are reported in `X-Psx-Corrections`; both gateway ports detect HTTP and SOCKS5, so `E_WRONG_PORT` is only for an unrecognised protocol; the static class is `datacenter` (`isp` is an alias).
+- `pool_explain_error` knows `E_SESSION_EXIT_GONE`, `E_LEASE_ENDED`, `E_PORT_BLOCKED`, `E_COUNTRY_NOT_ALLOWED` and `E_GATEWAY_CAPACITY`; `E_UPSTREAM_REFUSED` is 503/504.
+- The npm README now matches GitHub (the `confirm: true` wording covers Private modem purchases and renewals).
+
 ## 3.2.0 (2026-10-30)
 
 Hosted server at `https://api.proxies.sx/mcp`.

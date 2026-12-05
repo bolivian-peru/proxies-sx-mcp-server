@@ -43,7 +43,7 @@ export const GATEWAY_ERRORS: Record<string, GatewayError> = {
   },
   E_USERNAME_PARSE: {
     status: 400,
-    meaning: 'The proxy username is missing or longer than 256 characters.',
+    meaning: 'The proxy username is missing or longer than 256 characters, or it carries -parse-strict and needed a correction.',
     action: 'Rebuild the username with pool_build_proxy_url.',
   },
   E_RATE_LIMITED_AUTH: {
@@ -53,12 +53,12 @@ export const GATEWAY_ERRORS: Record<string, GatewayError> = {
   },
   E_RATE_LIMITED_CONN: {
     status: 429,
-    meaning: 'The account is over its limit of 500 concurrent connections.',
-    action: 'Lower concurrency or close idle connections, then retry.',
+    meaning: 'The account is over its concurrent connection limit (2,000 by default), or more than 32 parallel connections run through one sticky session on one modem.',
+    action: 'Lower concurrency or close idle connections, then retry. Spread parallel work over more -sid- values.',
   },
   E_SESSION_LIMIT: {
     status: 429,
-    meaning: 'The account is over its limit of 250 concurrent sessions.',
+    meaning: 'The account is over its session limit (5,000 by default).',
     action: 'Reuse session ids, or free sessions with pool_close_session or pool_close_all_sessions.',
   },
   E_NO_STOCK_COUNTRY: {
@@ -66,14 +66,24 @@ export const GATEWAY_ERRORS: Record<string, GatewayError> = {
     meaning: 'No endpoint is online for that pool, country and filter.',
     action: 'Check pool_get_stock for the country. The mbl pool exists only in US, GB, FR, NL, PL and GE (Georgia), so use peer elsewhere (for example peer-de). Loosen carrier, city, asn or iptype filters.',
   },
+  E_SESSION_EXIT_GONE: {
+    status: 502,
+    meaning: 'The exit of a strict or samenode session is gone; those sessions never switch.',
+    action: 'Start a new -sid- value to get another exit.',
+  },
+  E_LEASE_ENDED: {
+    status: 502,
+    meaning: 'The Reserved IP lease behind this route has ended.',
+    action: 'Reserve again with reserved_ip_reserve, or drop the -pin-lease- token.',
+  },
   E_STOCK_DEGRADED: {
     status: 502,
     meaning: 'The selected endpoint went away during the request.',
     action: 'Retry the request. With a sticky session, use a new sid if it keeps failing.',
   },
   E_UPSTREAM_REFUSED: {
-    status: 502,
-    meaning: 'The exit device refused or dropped the connection.',
+    status: 503,
+    meaning: 'The exit device refused the CONNECT (503) or did not answer in time (504).',
     action: 'Retry. If one target keeps failing, try another session id or country.',
   },
   E_SSRF_BLOCKED: {
@@ -81,10 +91,25 @@ export const GATEWAY_ERRORS: Record<string, GatewayError> = {
     meaning: 'The target is a private, localhost or cloud-metadata address.',
     action: 'Request a public internet host.',
   },
+  E_PORT_BLOCKED: {
+    status: 403,
+    meaning: 'The destination port is blocked (mail ports such as 25, 465 and 587).',
+    action: 'Use another destination port.',
+  },
+  E_COUNTRY_NOT_ALLOWED: {
+    status: 403,
+    meaning: 'The pak_ key is limited to other countries.',
+    action: 'Use a country the key allows, or ask whoever issued the key to add it.',
+  },
   E_WRONG_PORT: {
     status: 400,
-    meaning: 'The scheme does not match the gateway port.',
+    meaning: 'Neither listener recognised the protocol (both ports normally detect HTTP and SOCKS5 and serve either).',
     action: 'Use http:// on port 7000 or socks5h:// on port 7001.',
+  },
+  E_GATEWAY_CAPACITY: {
+    status: 503,
+    meaning: 'The gateway is at capacity.',
+    action: 'Retry after the Retry-After interval (about 2 seconds).',
   },
   E_INTERNAL: {
     status: 503,
